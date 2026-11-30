@@ -94,15 +94,13 @@ function onEdit(e) {
   if (sheetName === yoteiSheetName && col === 6 && row >= 2) {
 
     const startRowIndex = 2;       // データ開始行
-    const sortColumnIndex = 2;     // ソート基準（B列）
     const lastRow = sheet.getLastRow();
 
     // ▼ ソート前の行データを保持（移動後の位置特定用）
     const originalRowValues = sheet.getRange(row, 1, 1, lastCol).getValues()[0];
 
-    // ▼ ソート実行（B列昇順）
-    const sortRange = sheet.getRange(startRowIndex, 1, lastRow - startRowIndex + 1, lastCol);
-    sortRange.sort({ column: sortColumnIndex, ascending: true });
+    // ▼ ソート実行（B列の日付降順。日付以外は下）
+    autoSortSheet(sheet);
 
     // ▼ ソート後の全データを取得
     const afterData = sheet.getRange(startRowIndex, 1, lastRow - startRowIndex + 1, lastCol).getValues();
@@ -126,10 +124,12 @@ function onEdit(e) {
 
 
 /**
- * 任意シートを B列で昇順ソートする（汎用関数）
+ * 任意シートを B列の日付で降順ソートする（汎用関数）
  * ------------------------------------------------------------------
- * A列チェック時の移動処理で使用。
- * B列（2列目）を基準に昇順ソートする。
+ * A列チェック時の移動処理で使用。見出し行（1行目）は対象外。
+ * 日付は新しいものが上。空欄・「未定」など日付でない値は日付行の下へ回す。
+ *
+ * シート標準の降順ソートは「未定」などの文字列を日付より上に置くため使わない。
  */
 function autoSortSheet(sheet) {
 
@@ -139,7 +139,37 @@ function autoSortSheet(sheet) {
 
   if (lastRow <= startRow) return;
 
-  const sortRange = sheet.getRange(startRow, 1, lastRow - startRow + 1, lastCol);
+  const range = sheet.getRange(startRow, 1, lastRow - startRow + 1, lastCol);
+  const values = range.getValues();
 
-  sortRange.sort({ column: 2, ascending: true }); // B列でソート
+  values.sort(function (a, b) {
+    const ta = dateSortKey_(a[1]);
+    const tb = dateSortKey_(b[1]);
+    if (ta !== null && tb !== null) return tb - ta;
+    if (ta !== null) return -1;
+    if (tb !== null) return 1;
+    return 0;
+  });
+
+  range.setValues(values);
+}
+
+/**
+ * B列の値をソート用の数値にする。日付でなければ null。
+ */
+function dateSortKey_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    const t = value.getTime();
+    return isNaN(t) ? null : t;
+  }
+  if (typeof value === 'number' && isFinite(value) && value !== 0) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const match = value.trim().match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime();
+    }
+  }
+  return null;
 }
