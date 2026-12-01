@@ -89,6 +89,14 @@ function onEdit(e) {
 
 
   // ============================================================
+  // ④ 入庫済みの B列編集 → 日付の降順を維持（未定・空白は最下行）
+  // ============================================================
+  if (sheetName === doneSheetName && col === 2 && row >= 2) {
+    autoSortSheet(sheet);
+  }
+
+
+  // ============================================================
   // ③ 予定表の F列編集 → ソート後にカーソル復帰（PCのみ）
   // ============================================================
   if (sheetName === yoteiSheetName && col === 6 && row >= 2) {
@@ -126,10 +134,9 @@ function onEdit(e) {
 
 
 /**
- * 任意シートを B列で昇順ソートする（汎用関数）
+ * 予定表は B列の昇順。入庫済みは日付の降順で、日付でない行は最下行。
  * ------------------------------------------------------------------
- * A列チェック時の移動処理で使用。
- * B列（2列目）を基準に昇順ソートする。
+ * A列チェック時の移動処理と、入庫済みの日付編集で使用。
  */
 function autoSortSheet(sheet) {
 
@@ -139,7 +146,42 @@ function autoSortSheet(sheet) {
 
   if (lastRow <= startRow) return;
 
-  const sortRange = sheet.getRange(startRow, 1, lastRow - startRow + 1, lastCol);
+  const numRows = lastRow - startRow + 1;
 
-  sortRange.sort({ column: 2, ascending: true }); // B列でソート
+  if (sheet.getName() === "入庫済み") {
+    const keyCol = lastCol + 1;
+    const dates = sheet.getRange(startRow, 2, numRows, 1).getValues();
+    const keys = [];
+    for (let i = 0; i < dates.length; i++) {
+      keys.push([doneDateSortKey_(dates[i][0], i)]);
+    }
+    sheet.getRange(startRow, keyCol, numRows, 1).setValues(keys);
+    sheet.getRange(startRow, 1, numRows, keyCol).sort({ column: keyCol, ascending: true });
+    sheet.getRange(startRow, keyCol, numRows, 1).clearContent();
+    return;
+  }
+
+  sheet.getRange(startRow, 1, numRows, lastCol).sort({ column: 2, ascending: true });
+}
+
+function doneDateSortKey_(value, index) {
+  const time = doneDateMillis_(value);
+  if (time === null) return 1000000000000 + index;
+  return -time + index / 1000000;
+}
+
+function doneDateMillis_(value) {
+  if (Object.prototype.toString.call(value) === "[object Date]" && !isNaN(value.getTime())) {
+    return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  }
+  const text = String(value || "").trim();
+  if (!text) return null;
+  const match = text.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  return date.getTime();
 }
