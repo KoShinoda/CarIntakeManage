@@ -100,6 +100,7 @@
       column-gap: clamp(8px, 1vw, 16px);
       row-gap: 4px;
       align-items: center;
+      align-content: center;
     }
 
     body.is-dense .top {
@@ -131,13 +132,13 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      justify-content: flex-start;
     }
 
     .row {
-      flex: 0 0 auto;
+      flex: 1 1 200px;
+      max-height: 200px;
       min-height: min-content;
-      padding: 12px 18px;
+      padding: 8px 18px;
       border-bottom: 1px solid var(--line);
       background: #fff;
     }
